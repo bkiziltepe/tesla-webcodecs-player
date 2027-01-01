@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Tesla WebCodecs Oynatıcı</title>
+<style>
+body{margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px}
+h2{margin:8px 0}input{margin:8px 0}canvas{border:1px solid #555;margin-top:8px}#st{margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<h2>Tesla WebCodecs Oynatıcı</h2>
+<input type="file" accept="video/mp4" id="f">
+<canvas id="cv" width="640" height="360"></canvas>
+<div id="st">H.264 MP4 seç ve bekle</div>
+<script>
+const f=document.getElementById('f'),cv=document.getElementById('cv'),x=cv.getContext('2d'),st=document.getElementById('st')
+let dec
+f.addEventListener('change',async e=>{
+  const file=e.target.files[0]; if(!file)return
+  st.textContent='Okunuyor...'
+  const buf=await file.arrayBuffer()
+  const u8=new Uint8Array(buf)
+  dec=new VideoDecoder({output(frame){frame.drawImage(x);frame.close()},
+    error(err){st.textContent='Hata: '+err.message}})
+  dec.configure({codec:'avc1.42E01E',codedWidth:640,codedHeight:360})
+  let i=0
+  while(i<u8.length-4){
+    if(u8[i]===0&&u8[i+1]===0&&u8[i+2]===0&&u8[i+3]===1){
+      const start=i+4; let j=start
+      while(j<u8.length-4){if(u8[j]===0&&u8[j+1]===0&&u8[j+2]===0&&u8[j+3]===1)break;j++}
+      if(j===u8.length-3)j=u8.length
+      const nal=u8.slice(start,j)
+      const isIDR=(nal[0]>>>5)===0
+      dec.decode(new EncodedVideoChunk({type:isIDR?'key':'delta',timestamp:i*1000,data:nal}))
+      i=j
+    }else i++
+  }
+  st.textContent='Bitti: ham NALU akışı denendi, mux yok'
+})
+</script>
+</body>
+</html>
